@@ -32,7 +32,7 @@ Este trabalho compara três implementações em Java de um mesmo problema: **con
 
 Um *framework* de testes próprio executou cada configuração **10 vezes** (após 3 execuções de aquecimento), com cinco entradas de 0,9 a 69 milhões de caracteres, duas palavras, de 1 a 16 *threads* na CPU e quatro tamanhos de *work-group* na GPU. Os tempos foram gravados em CSV e resumidos com média, desvio padrão, coeficiente de variação, intervalo de confiança de 95 % e *speedup*. Os gráficos são gerados pelo próprio programa, em Java.
 
-Em uma máquina com CPU de **8 núcleos lógicos** e GPU **NVIDIA GeForce GTX 1650**, o **ParallelCPU** chegou a **3,8× de speedup** e o **ParallelGPU** a **8,0×** no maior texto (224 ms → 59 ms → 28 ms). A vantagem da GPU cresce com o tamanho da entrada: vai de 3,9× no menor texto a 8,0× no maior. Mesmo assim, **cerca de 75 % do tempo da GPU é gasto copiando o texto para a placa**. Só o *kernel*, sozinho, seria ~37× mais rápido que o serial, ou seja, o gargalo deixa de ser o processamento e passa a ser a transferência de dados.
+Em uma máquina com CPU de **8 núcleos lógicos** e GPU **NVIDIA GeForce GTX 1650**, o **ParallelCPU** chegou a **3,8× de speedup** e o **ParallelGPU** a **8,0×** no maior texto (224 ms → 59 ms → 28 ms). A vantagem da GPU cresce com o tamanho da entrada: vai de 3,9× no menor texto a 8,0× no maior. Mesmo assim, **cerca de 75 % do tempo da GPU é gasto copiando o texto para a placa**. Só o *kernel*, sozinho, seria ~37× mais rápido que o serial, ou seja, o gargalo deixa de ser o processamento e passa a ser a transferência de dados. Repetindo o *benchmark* num segundo ambiente (máquina virtual Linux com 2 núcleos e sem GPU), a CPU paralela parou em 2,05× e o mesmo *kernel* OpenCL, rodando na CPU, ficou mais lento que o serial (0,74×). Isso mostra que o ganho de cada abordagem depende diretamente do hardware disponível.
 
 ---
 
@@ -93,6 +93,7 @@ contagem-paralela/
 │   ├── ChartGenerator.java     <- gráficos PNG (Java2D)
 │   └── App.java                <- interface Swing (extra)
 ├── resultados/                 <- CSV, tabelas .md e gráficos .png gerados
+├── resultados-ambiente2/       <- mesmas medições no Ambiente 2 (VM Linux, sem GPU)
 ├── run.bat / run.sh            <- compilam e executam (Windows / Linux-macOS)
 └── pom.xml                     <- alternativa para Maven/IDE
 ```
@@ -180,7 +181,7 @@ O tempo de cada contagem na GPU é dividido em três etapas: **cópia CPU→GPU*
 * **10 amostras medidas** por configuração (o enunciado pede no mínimo 3), cronometradas com `System.nanoTime()`.
 * A leitura do arquivo **não** entra no tempo: o texto é carregado uma vez e o mesmo `char[]` é usado pelos três métodos.
 * Toda amostra vai para `resultados/resultados_brutos.csv`. No final o programa gera `resumo.csv`, `resumo.md` (tabelas), `ambiente.txt` e os gráficos.
-* O CSV bruto tem uma coluna `maquina`, então dá para juntar as medições das máquinas dos dois integrantes ("execução em ambientes variados").
+* O CSV bruto tem uma coluna `maquina`, então dá para juntar medições de máquinas diferentes. O *benchmark* foi executado em **dois ambientes** (seção 4.5): `resultados/` e `resultados-ambiente2/`.
 
 ### 4.3 Conjuntos de dados
 
@@ -204,18 +205,20 @@ Para cada configuração, com as n = 10 amostras:
 * **Speedup** = média(SerialCPU) / média(configuração);
 * **Eficiência** (CPU) = speedup / nº de threads.
 
-### 4.5 Ambiente da medição apresentada
+### 4.5 Ambientes de execução
 
-As medições abaixo foram feitas em [`resultados/ambiente.txt`](resultados/ambiente.txt):
+Para observar como o desempenho varia com o hardware, o mesmo *benchmark* (mesmo código, mesmos textos, mesmas configurações e 10 amostras) foi executado em **dois ambientes bem diferentes**:
 
-| | |
-|---|---|
-| Máquina | bentesPC |
-| CPU | **8 núcleos lógicos** (`availableProcessors`) |
-| GPU (OpenCL) | **NVIDIA GeForce GTX 1650** (o sistema também tem uma Intel UHD Graphics 630 integrada, e o programa escolhe a placa dedicada) |
-| SO / Java | Windows 11 (x86-64) / OpenJDK 21.0.2 |
-| JVM | `-Xmx2g` |
-| Setup OpenCL | 429 ms (contexto + compilação do *kernel*, feito uma vez e fora das medições) |
+| | **Ambiente 1 – PC (principal)** | **Ambiente 2 – Máquina virtual Linux** |
+|---|---|---|
+| Arquivo | [`resultados/ambiente.txt`](resultados/ambiente.txt) | [`resultados-ambiente2/ambiente.txt`](resultados-ambiente2/ambiente.txt) |
+| CPU | **8 núcleos lógicos** | Intel Xeon 2,3 GHz, **2 núcleos lógicos** |
+| Dispositivo OpenCL | **NVIDIA GeForce GTX 1650** (GPU dedicada; o PC também tem uma Intel UHD Graphics 630 integrada, e o programa escolhe a dedicada) | **Sem GPU**: o OpenCL roda na própria CPU (driver PoCL) |
+| SO / Java | Windows 11 / OpenJDK 21.0.2 | Linux / OpenJDK 21.0.13 |
+| JVM | `-Xmx2g` | `-Xmx2g` |
+| Setup OpenCL (uma vez) | 429 ms | 312 ms |
+
+A análise principal (seções 5.1 a 5.8) usa o **Ambiente 1**. A seção 5.10 compara os dois.
 
 ---
 
@@ -314,6 +317,37 @@ O `App` permite rodar a contagem escolhendo arquivo, palavra e número de thread
 |---|---|
 | ![App contagem](docs/app_contagem.png) | ![App gráficos](docs/app_graficos.png) |
 
+### 5.10 Execução em ambientes variados
+
+O mesmo *benchmark* foi executado no **Ambiente 2** (máquina virtual Linux, 2 núcleos, sem GPU; o OpenCL roda na CPU). Resultados completos e gráficos: [`resultados-ambiente2/`](resultados-ambiente2/resumo.md).
+
+**Maior texto (Todos×16, 69 M caracteres, palavra "the"), média de 10 amostras:**
+
+| | Ambiente 1 – PC (8 núcleos + GTX 1650) | Ambiente 2 – VM (2 núcleos, sem GPU) |
+|---|---:|---:|
+| SerialCPU | 223,7 ms | 213,2 ms |
+| Melhor ParallelCPU | 58,7 ms (16 threads) → **3,81×** | 104,1 ms (2 threads) → **2,05×** |
+| Melhor ParallelGPU (OpenCL) | 28,0 ms (local 128) → **7,98×** | 288,4 ms (local 32) → **0,74×** |
+| OpenCL: cópia CPU → dispositivo | 21,1 ms (75 %) | 66,8 ms (23 %) |
+| OpenCL: execução do *kernel* | 6,0 ms (21 %) | 217,5 ms (75 %) |
+| Contagem dos três métodos | iguais em 100/100 combinações | iguais em 100/100 combinações |
+
+**Speedup do ParallelCPU por número de threads (Todos×16):**
+
+| Threads | 1 | 2 | 4 | 8 | 16 |
+|---|---:|---:|---:|---:|---:|
+| Ambiente 1 (8 núcleos) | 1,00× | 1,81× | 2,63× | 3,38× | 3,81× |
+| Ambiente 2 (2 núcleos) | 1,03× | **2,05×** | 1,99× | 1,99× | 1,96× |
+
+**O que a comparação mostra:**
+
+* **O serial é praticamente igual nos dois ambientes** (224 × 213 ms). Um núcleo sozinho tem desempenho parecido nas duas máquinas, então as diferenças abaixo vêm do **paralelismo disponível**, não da velocidade de cada núcleo.
+* **A CPU paralela escala até o número de núcleos e para ali.** No Ambiente 2 o ganho é ~2× com 2 threads (eficiência ≈ 1,0) e **não melhora nada** com 4, 8 ou 16. No Ambiente 1 continua subindo até 16 threads. É a demonstração prática de que o limite do paralelismo em CPU é o **hardware**.
+* **O mesmo *kernel* OpenCL tem desempenho oposto conforme o dispositivo.** Na GTX 1650 a execução do *kernel* leva **6 ms**. Na CPU de 2 núcleos, o mesmo código leva **217 ms**, ~36× mais lento, e fica até mais lento que o serial (0,74×), porque o modelo de "um *work-item* por caractere" só compensa com milhares de núcleos de GPU.
+* **O gargalo muda de lugar.** Na GPU real, 75 % do tempo é **cópia de dados** e o cálculo é barato. Sem GPU, 75 % do tempo é **cálculo** e a cópia pesa pouco.
+* **O melhor *work-group* também muda:** 128–256 na NVIDIA e 32 na CPU. O tamanho ideal depende da arquitetura, por isso o *benchmark* testa vários.
+* Nos dois ambientes os três métodos deram **exatamente as mesmas contagens**, o que confirma que a implementação é portável e correta em Windows e Linux, com GPU e sem GPU.
+
 ---
 
 ## 6. Conclusão
@@ -322,9 +356,10 @@ O `App` permite rodar a contagem escolhendo arquivo, palavra e número de thread
 * O **paralelismo na CPU** com *pool* de threads deu um ganho real de **≈ 3–4×** com 8 núcleos lógicos, abaixo do ideal (8×). O limite vem do hardware (núcleos físicos e banda de memória), não do algoritmo, cuja parte serial é desprezível (Lei de Amdahl).
 * A **GPU (GTX 1650)** foi a mais rápida em todos os tamanhos, com vantagem que cresce com a entrada: de **3,9×** a **8,0×** sobre o serial e **2,1×** sobre a melhor versão em CPU no maior texto. Para textos pequenos, os custos fixos deixam GPU e CPU paralela praticamente empatadas.
 * O gargalo da GPU **não é o cálculo, e sim a transferência**: ~75 % do tempo é cópia do texto pelo PCIe, e o *kernel* sozinho seria ~37× mais rápido que o serial. Para um problema de baixa intensidade aritmética como este, a GPU compensa de verdade quando o volume é grande ou quando os dados são reaproveitados em várias operações.
+* A comparação entre os **dois ambientes** confirma que o resultado depende do hardware: com 2 núcleos e sem GPU, a CPU paralela para em ~2× e o mesmo *kernel* OpenCL fica 36× mais lento que na GTX 1650. Usar a GPU só compensa quando há uma GPU de verdade.
 * Em resumo: **para poucos dados, qualquer versão paralela resolve em ~1 ms e a simplicidade do código pesa mais; para volumes grandes, a GPU é a melhor escolha, desde que se leve em conta o custo de setup (~0,4–1,2 s) e de transferência; a CPU paralela é o meio-termo mais simples e previsível.**
 
-**Trabalhos futuros:** manter o texto na GPU e buscar várias palavras por cópia; transferir o texto em 1 byte por caractere; usar memória *pinned*; comparar com `parallelStream()` e com o *framework* Fork/Join; repetir as medições na máquina do Pedro e comparar os dois ambientes.
+**Trabalhos futuros:** manter o texto na GPU e buscar várias palavras por cópia; transferir o texto em 1 byte por caractere; usar memória *pinned*; comparar com `parallelStream()` e com o *framework* Fork/Join; repetir as medições em mais máquinas (por exemplo, a do Pedro) e com outras GPUs.
 
 ---
 
@@ -338,6 +373,7 @@ O `App` permite rodar a contagem escolhendo arquivo, palavra e número de thread
 6. ORACLE. *Java SE 17 API – java.util.concurrent.ExecutorService*. Disponível em: https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/concurrent/ExecutorService.html
 7. PROJECT GUTENBERG. *Dracula*, *Moby Dick* e *Don Quijote*. Disponível em: https://www.gutenberg.org/
 8. NVIDIA. *OpenCL Best Practices Guide*. NVIDIA Corporation.
+9. PoCL – Portable Computing Language (OpenCL para CPU). Disponível em: https://portablecl.org/
 
 ---
 
