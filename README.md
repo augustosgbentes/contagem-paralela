@@ -313,7 +313,7 @@ Tabela completa (todas as configurações, com desvio, CV e IC 95 %): [`resultad
 
 O `App` permite rodar a contagem escolhendo arquivo, palavra e número de threads, e visualizar os gráficos a partir de qualquer `resumo.csv`:
 
-| Aba "Contagem" | Aba "Gráficos" |
+| Aba "Contagem" (execução no Ambiente 2, sem GPU) | Aba "Gráficos" (resultados do Ambiente 1) |
 |---|---|
 | ![App contagem](docs/app_contagem.png) | ![App gráficos](docs/app_graficos.png) |
 
