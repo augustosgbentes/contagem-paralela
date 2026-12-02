@@ -1,0 +1,9 @@
+Data: 02/12/2026 17:37
+Máquina: bentesPC
+SO: Windows 11 10.0 (amd64)
+Java: 21.0.2 - OpenJDK 64-Bit Server VM
+Núcleos lógicos (availableProcessors): 8
+Memória máx. JVM: 2048 MB
+Dispositivo OpenCL: NVIDIA GeForce GTX 1650 (NVIDIA Corporation)
+Setup OpenCL (uma vez): 523.3 ms
+Work-group máximo do kernel: 256
